@@ -95,6 +95,10 @@ namespace OpenCodeCheats
 
         private static readonly Dictionary<string, string> Cache =
             new Dictionary<string, string>();
+        private static readonly Dictionary<string, string> GameTextCache =
+            new Dictionary<string, string>();
+        private static Dictionary<string, string> englishToRussian;
+        private static List<string> englishFragmentKeys;
         private static readonly Dictionary<int, Dictionary<string, string>> LoadedMaps =
             new Dictionary<int, Dictionary<string, string>>();
 
@@ -184,6 +188,7 @@ namespace OpenCodeCheats
         public static void Reload()
         {
             Cache.Clear();
+            GameTextCache.Clear();
             lastSelected = -2;
             resolvedIndex = -1;
         }
@@ -233,6 +238,163 @@ namespace OpenCodeCheats
             }
             Cache[cacheKey] = translated;
             return PlainDashes(translated);
+        }
+
+        private static Dictionary<string, string> ReverseEnglish()
+        {
+            if (englishToRussian != null)
+            {
+                return englishToRussian;
+            }
+            englishToRussian = new Dictionary<string, string>();
+            try
+            {
+                foreach (KeyValuePair<string, string> pair in English)
+                {
+                    string en = pair.Value;
+                    if (string.IsNullOrEmpty(en) || string.IsNullOrEmpty(pair.Key))
+                    {
+                        continue;
+                    }
+                    if (!englishToRussian.ContainsKey(en))
+                    {
+                        englishToRussian[en] = pair.Key;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return englishToRussian;
+        }
+
+        private static List<string> ReverseFragmentKeys()
+        {
+            if (englishFragmentKeys != null)
+            {
+                return englishFragmentKeys;
+            }
+            englishFragmentKeys = new List<string>();
+            try
+            {
+                foreach (string key in ReverseEnglish().Keys)
+                {
+                    if (key != null && key.Length >= 3)
+                    {
+                        englishFragmentKeys.Add(key);
+                    }
+                }
+                englishFragmentKeys.Sort(delegate(string a, string b)
+                {
+                    int byLength = b.Length.CompareTo(a.Length);
+                    return byLength != 0 ? byLength : string.Compare(a, b, StringComparison.Ordinal);
+                });
+            }
+            catch (Exception)
+            {
+            }
+            return englishFragmentKeys;
+        }
+
+        private static string ReplaceEnglishFragments(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return text;
+            }
+            string result = text;
+            Dictionary<string, string> reverse = ReverseEnglish();
+            List<string> keys = ReverseFragmentKeys();
+            for (int i = 0; i < keys.Count; i++)
+            {
+                string en = keys[i];
+                int at = result.IndexOf(en, StringComparison.OrdinalIgnoreCase);
+                if (at < 0)
+                {
+                    continue;
+                }
+                string ru;
+                if (!reverse.TryGetValue(en, out ru))
+                {
+                    continue;
+                }
+                string replacement = T(ru);
+                int guard = 0;
+                int searchFrom = 0;
+                while (at >= 0 && guard < 32)
+                {
+                    int end = at + en.Length;
+                    bool leftOk = at == 0 || !char.IsLetterOrDigit(result[at - 1]) ||
+                        !char.IsLetterOrDigit(en[0]);
+                    bool rightOk = end >= result.Length || !char.IsLetterOrDigit(result[end]) ||
+                        !char.IsLetterOrDigit(en[en.Length - 1]);
+                    if (leftOk && rightOk)
+                    {
+                        result = result.Substring(0, at) + replacement +
+                            result.Substring(end);
+                        searchFrom = at + replacement.Length;
+                    }
+                    else
+                    {
+                        searchFrom = at + 1;
+                    }
+                    at = searchFrom < result.Length
+                        ? result.IndexOf(en, searchFrom, StringComparison.OrdinalIgnoreCase)
+                        : -1;
+                    guard++;
+                }
+            }
+            return result;
+        }
+
+        // Перевод игрового текста (оригинал обычно английский, после
+        // Russifier может быть русский) на выбранный язык чита.
+        // Озвучку не трогаем: переводятся только видимые строки.
+        public static string TranslateGameText(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return text;
+            }
+            int index = ResolvedIndex;
+            string cacheKey = index.ToString() + "|" + text;
+            string cached;
+            if (GameTextCache.TryGetValue(cacheKey, out cached))
+            {
+                return cached;
+            }
+            string result;
+            try
+            {
+                string directGame = DirectGameTranslation(text);
+                if (directGame != null)
+                {
+                    GameTextCache[cacheKey] = PlainDashes(directGame);
+                    return GameTextCache[cacheKey];
+                }
+                string ruKey;
+                Dictionary<string, string> reverse = ReverseEnglish();
+                if (reverse.TryGetValue(text, out ruKey))
+                {
+                    result = T(ruKey);
+                }
+                else if (index == RussianIndex)
+                {
+                    result = ReplaceEnglishFragments(text);
+                }
+                else
+                {
+                    string direct = T(text);
+                    result = direct != text ? direct : ReplaceEnglishFragments(text);
+                }
+            }
+            catch (Exception)
+            {
+                result = text;
+            }
+            result = PlainDashes(result);
+            GameTextCache[cacheKey] = result;
+            return result;
         }
 
         private static Dictionary<string, string> English

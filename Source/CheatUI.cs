@@ -51,7 +51,7 @@ namespace OpenCodeCheats
             "Освещение, карта, двери и ориентиры",
             "Жизни, таймер, тетради и статус уровня",
             "Случайные события и управление ими",
-            "Переходы между этажами; F6 — секретный",
+            "Переходы между этажами F1-F5 через лифт",
             "Язык, оформление, обновления и пресеты"
         };
 
@@ -435,6 +435,7 @@ namespace OpenCodeCheats
 
             Rect header = new Rect(inner.x, inner.y, inner.width, HeaderH);
             Fill(header, Raised);
+            Fill(new Rect(header.x, header.y, header.width, 2f), CheatState.Accent);
             Fill(new Rect(header.x, header.yMax - 1f, header.width, 1f), Line);
             DrawHeader(header);
 
@@ -587,6 +588,11 @@ namespace OpenCodeCheats
             InfoLine(info, ref y, "Меню", CheatState.Version);
             InfoLine(info, ref y, "FPS", CheatState.Fps.ToString("0"));
             InfoLine(info, ref y, "Активных читов", CheatState.ActiveCheatCount().ToString("00"));
+            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 17f), CheatLoc.T("Язык интерфейса"), smallStyle);
+            smallRightStyle.normal.textColor = Ink;
+            GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 17f), CheatLoc.Current.Native, smallRightStyle);
+            smallRightStyle.normal.textColor = Muted;
+            y += 18f;
             if (info.height < 380f) return;
 
             y += 6f;
@@ -595,7 +601,7 @@ namespace OpenCodeCheats
             GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 16f), CheatLoc.T("ОПИСАНИЕ"), brandSubStyle);
             y += 20f;
             GUI.Label(new Rect(info.x + 12f, y, info.width - 24f, 150f),
-                CheatLoc.T("FunCheat - читы и настройки для Baldi's Basics Plus. Восемь вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-8, изменения применяются сразу. Секретный F6: 19 классов, 19 Math Machine и 19 тетрадей в тёмной школе без NPC. Пожарная тревога при полном отключении света. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции»."),
+                CheatLoc.T("FunCheat - читы и настройки для Baldi's Basics Plus. Восемь вкладок: Игрок, Предметы, NPC, Мир, Игра, События, Этажи и Настройки. Меню открывается клавишей F3, вкладки переключаются клавишами 1-8, изменения применяются сразу. Вкладка «Этажи» ведёт между F1 и F5 через лифт. При полном отключении света в школе начинается пожарная тревога. Язык меняет только интерфейс чита: тексты игры, постеры и озвучка остаются штатными. Полный гайд по каждой функции: вкладка «Настройки», раздел «Справка и функции»."),
                 bodyWrapStyle);
 
             if (info.height < 460f) return;
@@ -632,7 +638,7 @@ namespace OpenCodeCheats
             GUI.Label(new Rect(footer.x + 232f, footer.y, Mathf.Max(60f, footer.width - 434f), footer.height),
                 CheatLoc.T("F3 — МЕНЮ   •   1–8 — ВКЛАДКИ"), smallCenterStyle);
             GUI.Label(new Rect(footer.xMax - 202f, footer.y, 190f, footer.height),
-                CheatLoc.T("ПАНЕЛЬ УПРАВЛЕНИЯ // BBP"), smallRightStyle);
+                CheatLoc.T("ПАНЕЛЬ УПРАВЛЕНИЯ // BBP") + " • " + CheatLoc.Current.Code.ToUpperInvariant(), smallRightStyle);
         }
 
         private static void DrawTooltip()
@@ -1023,19 +1029,17 @@ namespace OpenCodeCheats
         private static void DrawFloorsTab()
         {
             int current = CheatFloors.CurrentFloor();
-            string currentText = current <= 0 ? "-" : (current == CheatFloors.SecretFloor ? "F6" : "F" + current);
+            string currentText = current <= 0 ? "-" : "F" + current;
             Stat("Текущий", currentText);
             Small("Переход работает через лифт: игрок окажется в кабине нужного этажа.");
-
             for (int floor = 1; floor <= CheatFloors.FloorCount; floor++)
             {
                 int f = floor;
-                bool secret = floor == CheatFloors.SecretFloor;
                 bool here = floor == current;
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(secret ? "F6   " + CheatLoc.T("секретный") : "F" + floor,
+                GUILayout.Label("F" + floor,
                     bodyStyle, GUILayout.Width(cw - 132f), GUILayout.Height(28f));
-                if (Btn(here ? "Вы здесь" : "Перейти", 120f, 28f, secret, here))
+                if (Btn(here ? "Вы здесь" : "Перейти", 120f, 28f, false, here))
                 {
                     if (!here)
                     {
@@ -1045,18 +1049,7 @@ namespace OpenCodeCheats
                 GUILayout.EndHorizontal();
             }
 
-            Section("СЕКРЕТНЫЙ ЭТАЖ");
-            if (CheatFloors.SecretActive)
-            {
-                Stat("Кабинетов", CheatFloors.SecretMachineRoomCount.ToString() + " / 19");
-                Stat("Math Machine", CheatFloors.SecretMathMachineCount.ToString() + " / 19");
-                Stat("Тетрадей", CheatFloors.SecretFound.ToString() + " / " + CheatFloors.SecretTarget.ToString());
-                Stat("Музыка", "Floor6Music.wav");
-            }
-            else
-            {
-                Small("F6: ровно 19 настоящих классов, по одной Math Machine в каждом. Реши задания — появятся тетради.");
-            }
+
         }
 
         private static void DrawSettingsTab()
@@ -1071,6 +1064,7 @@ namespace OpenCodeCheats
                 pickedLanguage = CheatLoc.AutoIndex;
             }
             Small("Авто определяется по языку системы и меняется вместе с ним.");
+            Small("Язык меняется только в интерфейсе FunCheat. Тексты игры, постеры и озвучка не затрагиваются.");
 
             GUILayout.Space(6f);
             float langW = (cw - 8f) / 2f;
@@ -1197,10 +1191,10 @@ namespace OpenCodeCheats
             Small("Baldi: ползунок злости с применением и успокоением, сломать и восстановить линейку, дать яблоко, создать шум, добавить злость, очистить шумы Балди.");
             Small("Мир: яркость и сила света, без тумана, FOV, обзор мышью, метки NPC, предметов и тетрадей в мире с настройкой дальности, NPC на карте, открыть всю карту, сброс камеры, открыть и закрыть карту, все двери открыть, закрыть, запереть и отпереть.");
             Small("Игра: бесконечные жизни, таймер и YTP, масштаб времени ползунком и кнопками 0.5x, 1x, 2x и 4x, жизни +1, +5 и 99, время +1 и +5 минут, собрать все тетради, завершить или перезапустить уровень, статус уровня с позицией, жизнями и таймером.");
-            Small("События: список всех событий с запуском любого по кнопке в строке, случайное событие, следующее событие, остановить все, блокировка случайных событий, фильтр «только доступные». Null Style запускается событием из этого же списка: после объявления по ТВ собирайте тетради и не дайте Null вас поймать.");
-            Small("Этажи: переход между F1 и F6 кнопкой у этажа, переход идёт через лифт. F6 - секретный этаж: ровно 19 классов, по одной Math Machine в каждом, 19 тетрадей, тёмная школа без NPC и своя музыка Floor6Music.");
-            Small("Пожарная тревога: если во всей школе выключен свет, начнётся тревога и пожар. Включите свет обратно, чтобы остановить. На F6 тревоги нет, этаж специально исключён.");
-            Small("Титры: после прохождения всех этажей с хотя бы одним включённым читом идут свои титры с музыкой и возвратом в главное меню. На F6 титры начнутся после сбора всех 19 тетрадей.");
+            Small("События: список всех событий с запуском любого по кнопке в строке, случайное событие, следующее событие, остановить все, блокировка случайных событий, фильтр «только доступные».");
+            Small("Этажи: кнопки F1-F5. Переход идёт через лифт, игрок окажется в кабине нужного этажа.");
+            Small("Пожарная тревога: если во всей школе выключен свет, начнётся тревога и пожар. Включите свет обратно, чтобы остановить её.");
+            Small("Титры: после прохождения всех пяти этажей с хотя бы одним включённым читом идут свои титры с музыкой и возвратом в главное меню.");
             Small("Настройки: язык интерфейса (авто по системе или вручную), акцент оформления, индикатор, проверка обновлений и страница релизов, пресеты в трёх слотах, копирование и вставка настроек, центр окна, выключить всё, диагностика патчей, полный сброс настроек.");
             Small("Требования: Baldi's Basics Plus 0.14 и новее, BepInEx 5.4.23.6 и новее. Установка: распаковать архив в папку игры, чтобы появился файл BepInEx/plugins/FunCheat/FunCheat.dll, затем запустить игру и нажать F3.");
             Small("Автор: rioximo. Код и релизы: github.com/rioximo/FunCheat.");

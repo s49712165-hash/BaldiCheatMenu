@@ -11,7 +11,7 @@ namespace OpenCodeCheats
     // Р’РєР»Р°РґРєР° "Р­С‚Р°Р¶Рё": РїРµСЂРµРєР»СЋС‡РµРЅРёРµ РјРµР¶РґСѓ СЌС‚Р°Р¶Р°РјРё Рё СЃРµРєСЂРµС‚РЅС‹Р№ С€РµСЃС‚РѕР№ СЌС‚Р°Р¶.
     internal static class CheatFloors
     {
-        public const int FloorCount = 6;
+        public const int FloorCount = 5;
         public const int SecretFloor = 6;
         public const int SecretNotebookTarget = 19;
         private const float SecretMusicVolume = 0.56f;
@@ -93,6 +93,11 @@ namespace OpenCodeCheats
             {
                 try
                 {
+                    if (CheatNullStyle.ModeActive)
+                    {
+                        // 99 Style без лора: школа пустая, NPC не спавнятся.
+                        return true;
+                    }
                     CoreGameManager core = Singleton<CoreGameManager>.Instance;
                     return core != null && secretScene != null && core.sceneObject == secretScene;
                 }
@@ -918,6 +923,20 @@ namespace OpenCodeCheats
             }
         }
 
+        public static void PauseSecretFloorMusic()
+        {
+            try
+            {
+                if (musicSource != null && musicSource.isPlaying)
+                {
+                    musicSource.Pause();
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         public static void SilenceVanillaMusic()
         {
             // Это ограничение действует исключительно пока загружен F6.
@@ -1342,7 +1361,11 @@ namespace OpenCodeCheats
                 HideAllSceneNpcs();
                 HideHappyBaldi();
                 HideForeignNotebooks(secretEc);
-                if (musicSource != null && !musicSource.isPlaying)
+                if (CheatNullStyle.ModeActive)
+                {
+                    try { UnhideSecretNotebooks(); } catch (Exception) { }
+                }
+                if (!CheatNullStyle.FinaleActive && musicSource != null && !musicSource.isPlaying)
                 {
                     try
                     {
@@ -1357,12 +1380,28 @@ namespace OpenCodeCheats
             if (now - maintainTimer > 1.2f)
             {
                 maintainTimer = now;
-                try
+                bool finale = CheatNullStyle.FinaleActive;
+                bool lights99 = CheatNullStyle.ModeActive &&
+                    CurrentFloor() == SecretFloor;
+                if (!finale && !lights99)
                 {
-                    secretEc.SetAllLights(false);
+                    try
+                    {
+                        secretEc.SetAllLights(false);
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
-                catch (Exception)
+                else
                 {
+                    try
+                    {
+                        secretEc.SetAllLights(true);
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
                 try
                 {
@@ -1386,7 +1425,8 @@ namespace OpenCodeCheats
                     // РЎРµРєСЂРµС‚РЅС‹Р№ СЌС‚Р°Р¶ - РЅРµ РіРѕРЅРєР° СЃРѕ РІСЂРµРјРµРЅРµРј. Р•СЃР»Рё С‚Р°Р№РјРµСЂ
                     // РїРѕРґС…РѕРґРёС‚ Рє РЅСѓР»СЋ, РїСЂРѕРґР»РµРІР°РµРј Р»РёРјРёС‚: РёРЅР°С‡Рµ РёРіСЂР° Р·Р°РїСѓСЃРєР°РµС‚
                     // СЃРѕР±С‹С‚РёРµ TimeOut (СЃРІРµС‚ РіР°СЃРЅРµС‚, РЅР°С‡РёРЅР°РµС‚СЃСЏ РїРѕРіРѕРЅСЏ).
-                    if (secretEc.RemainingTime < 120)
+                    if (secretEc.RemainingTime < 120 &&
+                        !(CheatNullStyle.ModeActive && Style99Manager.CountdownActive99))
                     {
                         secretEc.SetTimeLimit(secretEc.SurpassedGameTime + 1800f);
                     }
@@ -1537,6 +1577,11 @@ namespace OpenCodeCheats
                     {
                         continue;
                     }
+                    // During Null Style finale keep Baldi active for the chase.
+                    if (CheatNullStyle.ShouldKeepNpcAlive(npc))
+                    {
+                        continue;
+                    }
                     if (npc.gameObject.activeSelf)
                     {
                         npc.gameObject.SetActive(false);
@@ -1671,6 +1716,65 @@ namespace OpenCodeCheats
         }
 
         // ----------------------------------------------------------------- notebooks
+
+        public static string NotebookAuditText()
+        {
+            int total = 0;
+            int visible = 0;
+            int collected = 0;
+            try
+            {
+                BaseGameManager mgr = Singleton<BaseGameManager>.Instance;
+                EnvironmentController curEc = secretEc != null ? secretEc : (mgr == null ? null : mgr.Ec);
+                if (curEc != null && curEc.notebooks != null)
+                {
+                    total = curEc.notebooks.Count;
+                    for (int i = 0; i < curEc.notebooks.Count; i++)
+                    {
+                        Notebook nb = curEc.notebooks[i];
+                        if (nb == null) continue;
+                        try
+                        {
+                            if (!nb.hidden) visible++;
+                            if (nb.collected) collected++;
+                        }
+                        catch (Exception) { }
+                    }
+                }
+            }
+            catch (Exception) { }
+            return "secretActive=" + (secretActive ? 1 : 0)
+                + ",prepared=" + (secretPrepared ? 1 : 0)
+                + ",floor=" + CurrentFloor()
+                + ",total=" + total
+                + ",visible=" + visible
+                + ",collected=" + collected
+                + ",owned=" + notebookObjects.Count
+                + ",found=" + secretFound
+                + ",machineRooms=" + secretMachineRoomCount
+                + ",machines=" + secretMathMachineCount;
+        }
+
+        // Null Style on F6: the math-machine notebooks stay deactivated and
+        // hidden until their machine is solved. In the mode the player
+        // should simply find and pick up the notebooks, so make the owned
+        // secret notebooks visible (the mode keeps calling this each tick).
+        public static void UnhideSecretNotebooks()
+        {
+            for (int i = 0; i < notebookObjects.Count; i++)
+            {
+                GameObject go = notebookObjects[i];
+                if (go == null) continue;
+                try
+                {
+                    Notebook nb = go.GetComponent<Notebook>();
+                    if (nb != null && nb.collected) continue;
+                    if (!go.activeSelf) go.SetActive(true);
+                    if (nb != null) nb.Hide(false);
+                }
+                catch (Exception) { }
+            }
+        }
 
         private static void SpawnSecretNotebooks(EnvironmentController ec)
         {

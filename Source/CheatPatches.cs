@@ -85,6 +85,17 @@ namespace OpenCodeCheats
             CheatCredits.OnLevelFinished(__instance);
         }
 
+        // «Начать новую игру» на экране создания: если выбран Null Style,
+        // режим включается (или запуск блокируется, пока режим закрыт).
+        public static bool PrefixMainNewPress(MenuButton __instance)
+        {
+            if (__instance == null || __instance.gameObject == null || __instance.gameObject.name != "MainNew")
+            {
+                return true;
+            }
+            return CheatNullStyle.OnMainNewPress();
+        }
+
         // Базовый NRE ItemManager.Update при переходе в лифт-питстоп:
         // подавляем только NullReferenceException, остальные исключения
         // пробрасываем дальше без изменений.

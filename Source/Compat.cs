@@ -240,6 +240,13 @@ namespace OpenCodeCheats
             TryPatch(harmony, typeof(BaseGameManager), "FinishLevel", null, "PostfixFinishLevel",
                 NoArgs, "BaseGameManager.FinishLevel");
 
+            Type menuButton = ResolveType("MenuButton");
+            TryPatch(harmony, menuButton, "Press", "PrefixMainNewPress", null,
+                NoArgs, "MenuButton.Press");
+            Type standardMenuButton = ResolveType("StandardMenuButton");
+            TryPatch(harmony, standardMenuButton, "Press", "PrefixMainNewPress", null,
+                NoArgs, "StandardMenuButton.Press");
+
             Type roomController = ResolveType("RoomController");
             if (roomController != null)
             {

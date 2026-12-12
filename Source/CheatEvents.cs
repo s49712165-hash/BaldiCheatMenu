@@ -321,13 +321,7 @@ namespace OpenCodeCheats
                 }
             }
 
-            EventInfo nullInfo = new EventInfo();
-            nullInfo.IsNullStyle = true;
-            nullInfo.CustomName = "Null Style";
-            nullInfo.Available = true;
-            nullInfo.Active = CheatNullStyle.IsActive;
-            nullInfo.Scheduled = -1f;
-            result.Add(nullInfo);
+            // Null Style больше не событие: это отдельный режим из главного меню.
             return result;
         }
 
@@ -515,11 +509,6 @@ namespace OpenCodeCheats
                 CheatUI.Notify("Нет доступных событий", CheatUI.Warning);
                 return;
             }
-            if (next.IsNullStyle)
-            {
-                CheatNullStyle.Start();
-                return;
-            }
             StartEvent(next.Type);
         }
 
@@ -662,11 +651,6 @@ namespace OpenCodeCheats
                 return;
             }
             EventInfo picked = candidates[UnityEngine.Random.Range(0, candidates.Count)];
-            if (picked.IsNullStyle)
-            {
-                CheatNullStyle.Start();
-                return;
-            }
             StartEvent(picked.Type);
         }
 

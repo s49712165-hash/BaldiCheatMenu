@@ -74,7 +74,11 @@ namespace OpenCodeCheats
             AddCredit(list, CreditKind.Note, CheatLoc.T("Ты прошёл все этажи школы,"));
             AddCredit(list, CreditKind.Note, CheatLoc.T("использовав хотя бы одну функцию чита."));
             AddCredit(list, CreditKind.Space, "");
-            AddCredit(list, CreditKind.Space, "");
+            if (creditsModeCompleted)
+            {
+                AddCredit(list, CreditKind.Note, CheatLoc.T("Все пять этажей пройдены."));
+                AddCredit(list, CreditKind.Space, "");
+            }
 
             AddCredit(list, CreditKind.Thanks, CheatLoc.T("Спасибо за игру!"));
 
@@ -88,6 +92,8 @@ namespace OpenCodeCheats
 
         private static bool active;
         private static bool runUsedCheat;
+        private static bool creditsModeCompleted;
+        private static bool creditsUnlockShown;
         private static int floorsFinished;
         private static float scanTimer;
         private static float startTime;
@@ -104,6 +110,7 @@ namespace OpenCodeCheats
         private static GUIStyle thanksStyle;
         private static float pendingWinSince;
         private static bool sawDancingBaldi;
+        private static bool sixthFloorPassed;
         private static float savedTimeScale = 1f;
         private static float muteScanTimer;
         private static readonly List<AudioSource> mutedSources = new List<AudioSource>();
@@ -119,6 +126,34 @@ namespace OpenCodeCheats
             {
                 runUsedCheat = true;
             }
+        }
+
+        public static void MarkModeCompleted()
+        {
+            creditsModeCompleted = true;
+            runUsedCheat = true;
+            sixthFloorPassed = true;
+        }
+
+        // Null Style finale: called only after the sixth floor is actually
+        // passed (elevator in FinishingLevel, or the pitstop scene reached).
+        // Marks the run completed and starts the credits right away
+        // (BuildCreditEntries inside StartCredits reads the flag before
+        // it is reset).
+        public static void StartModeCompletedCredits()
+        {
+            if (active)
+            {
+                return;
+            }
+            MarkModeCompleted();
+            StartCredits();
+        }
+
+        private static void TryUnlockNullMode()
+        {
+            // 99 Style удалён: анлок и строку про новый режим не показываем.
+            creditsUnlockShown = false;
         }
 
         public static void Update()
@@ -146,6 +181,7 @@ namespace OpenCodeCheats
                     floorsFinished = 0;
                     pendingWinSince = 0f;
                     sawDancingBaldi = false;
+                    sixthFloorPassed = false;
                     return;
                 }
 
@@ -166,6 +202,20 @@ namespace OpenCodeCheats
                     return;
                 }
 
+                if (sixthFloorPassed && !active)
+                {
+                    sixthFloorPassed = false;
+                    if (CheatNullStyle.ModeActive)
+                    {
+                        StartModeCompletedCredits();
+                    }
+                    else
+                    {
+                        StartCredits();
+                    }
+                    return;
+                }
+
                 if (pendingWinSince > 0f)
                 {
                     HandleNormalWinPending();
@@ -174,10 +224,34 @@ namespace OpenCodeCheats
 
                 UnityEngine.Object completionObject = FindCompletionObject();
                 bool placeholderWin = completionObject is PlaceholderWinManager;
-                if (placeholderWin || IsCompletionScene(sceneName) || IsFinalElevatorFinishing() ||
-                    IsSecretFloorCompleted() || completionObject != null)
+                bool secretFinishing = IsSecretFloorFinishing();
+                bool elevatorFinishing = secretFinishing || IsFinalElevatorFinishing();
+                if (secretFinishing)
                 {
-                    if (IsNormalStoryManager())
+                    sixthFloorPassed = true;
+                }
+                if (CheatNullStyle.ModeActive)
+                {
+                    // Null Style: титры только после фактического прохода
+                    // шестого этажа - лифт в FinishingLevel (игрок внутри,
+                    // этаж завершается). Ни 19-я тетрадь, ни подход к лифту,
+                    // ни объекты победы в сцене их не запускают.
+                    if (elevatorFinishing)
+                    {
+                        StartModeCompletedCredits();
+                    }
+                }
+                else if (placeholderWin || IsCompletionScene(sceneName) ||
+                    elevatorFinishing || completionObject != null)
+                {
+                    // Прочие режимы: один старт титров после финиша уровня
+                    // (StartCredits/BeginNormalWinPending защищены от повтора).
+                    // После шестого этажа - сразу титры, без питстопа.
+                    if (secretFinishing)
+                    {
+                        StartCredits();
+                    }
+                    else if (IsNormalStoryManager())
                     {
                         BeginNormalWinPending();
                     }
@@ -270,6 +344,10 @@ namespace OpenCodeCheats
             {
                 return;
             }
+            if (CheatNullStyle.ModeActive)
+            {
+                return;
+            }
 
             floorsFinished++;
             bool final = false;
@@ -296,12 +374,21 @@ namespace OpenCodeCheats
 
             if (final)
             {
-                if (manager is MainGameManager)
+                if (CheatFloors.SecretActive)
+                {
+                    // Шестой этаж пройден (FinishLevel после лифта):
+                    // титры сразу, затем Finish() вернёт в главное меню.
+                    TryUnlockNullMode();
+                    sixthFloorPassed = true;
+                    StartCredits();
+                }
+                else if (manager is MainGameManager)
                 {
                     BeginNormalWinPending();
                 }
                 else
                 {
+                    TryUnlockNullMode();
                     StartCredits();
                 }
             }
@@ -322,6 +409,7 @@ namespace OpenCodeCheats
 
         private static void BeginNormalWinPending()
         {
+            TryUnlockNullMode();
             if (pendingWinSince <= 0f)
             {
                 pendingWinSince = Time.unscaledTime;
@@ -331,6 +419,16 @@ namespace OpenCodeCheats
 
         private static void HandleNormalWinPending()
         {
+            // Шестой этаж: титры сразу после прохода, без танца и ожидания.
+            if (sixthFloorPassed ||
+                (CheatFloors.SecretActive && IsSecretFloorFinishing()))
+            {
+                pendingWinSince = 0f;
+                sawDancingBaldi = false;
+                sixthFloorPassed = false;
+                StartCredits();
+                return;
+            }
             // В обычном режиме сначала идёт поздравление Балди на сцене победы:
             // титры стартуют только после его танца, либо через 15 секунд как запасной вариант.
             float waited = Time.unscaledTime - pendingWinSince;
@@ -371,25 +469,42 @@ namespace OpenCodeCheats
             }
         }
 
-        private static bool IsSecretFloorCompleted()
-        {
-            try
-            {
-                return CheatFloors.SecretActive && CheatFloors.SecretTarget > 0 &&
-                       CheatFloors.SecretFound >= CheatFloors.SecretTarget;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
         private static bool IsFinalElevatorFinishing()
         {
             try
             {
                 BaseGameManager manager = Singleton<BaseGameManager>.Instance;
                 if (manager == null || manager.levelObject == null || !manager.levelObject.finalLevel)
+                {
+                    return false;
+                }
+                EnvironmentController ec = CheatState.Ec;
+                if (ec == null || ec.Elevators == null)
+                {
+                    return false;
+                }
+                for (int i = 0; i < ec.Elevators.Count; i++)
+                {
+                    Elevator elevator = ec.Elevators[i];
+                    if (elevator != null && elevator.CurrentState == ElevatorState.FinishingLevel)
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return false;
+        }
+
+        // Секретный этаж: финиш - это лифт в FinishingLevel, а не сбор
+        // всех тетрадей и не подход к лифту.
+        private static bool IsSecretFloorFinishing()
+        {
+            try
+            {
+                if (!CheatFloors.SecretActive)
                 {
                     return false;
                 }
@@ -428,6 +543,8 @@ namespace OpenCodeCheats
 
             EnsureBackground();
             BuildCreditEntries();
+            creditsModeCompleted = false;
+            creditsUnlockShown = false;
 
             if (source == null)
             {
@@ -537,10 +654,13 @@ namespace OpenCodeCheats
         private static void Finish()
         {
             active = false;
+            creditsModeCompleted = false;
+            creditsUnlockShown = false;
             runUsedCheat = false;
             floorsFinished = 0;
             pendingWinSince = 0f;
             sawDancingBaldi = false;
+            sixthFloorPassed = false;
             Time.timeScale = savedTimeScale > 0f ? savedTimeScale : 1f;
             UnmuteAllSources();
             if (source != null)

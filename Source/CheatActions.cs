@@ -314,7 +314,7 @@ namespace OpenCodeCheats
             return value is bool && (bool)value;
         }
 
-        private static void SetRemainingTime(EnvironmentController ec, float remaining)
+        public static void SetRemainingTime(EnvironmentController ec, float remaining)
         {
             if (ec == null) return;
             if (IsEventsStarted(ec))

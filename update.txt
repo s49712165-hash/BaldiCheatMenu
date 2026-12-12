@@ -1,2 +1,2 @@
-version=2.8.0
+version=2.9.0
 url=https://raw.githubusercontent.com/rioximo/FunCheat/main/Build/FunCheat.dll
